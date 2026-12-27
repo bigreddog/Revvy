@@ -92,7 +92,7 @@ export class RoutePlayer {
       if(v!==this.active)return;
       v.className="visible";
       this.onStatus("GPS video");
-      this.sync(this.seconds,this.rate);
+      this.sync(this.seconds,this.rate,this.freeRun);
     };
     v.onerror=()=>this.fail(v);
     if(v.error)this.fail(v);
@@ -104,7 +104,14 @@ export class RoutePlayer {
     this.destroy();
     this.onStatus("Video unavailable · virtual road",true);
   }
-  sync(seconds, rate) {
+  // A new segment can take several sync ticks to load on mobile. Preserve
+  // a requested offset until the player has metadata and can actually seek.
+  sync(seconds, rate, freeRun = false) {
+    if (freeRun && !this.freeRun && this.active?.readyState === 0) {
+      this.rate = rate;
+      return;
+    }
+    this.freeRun=freeRun;
     this.seconds=seconds;
     this.rate=rate;
     const part=Math.floor(seconds/300);
@@ -112,9 +119,10 @@ export class RoutePlayer {
     const at=seconds-part*300, v=this.active;
     if(!v||v.readyState<1)return;
     if(rate<0.02)v.pause();
-    if(!v.seeking && Math.abs(v.currentTime-at)>0.8) v.currentTime=Math.min(at,v.duration);
+    if(!freeRun && !v.seeking && Math.abs(v.currentTime-at)>0.8) v.currentTime=Math.min(at,v.duration);
     if(rate<0.02)return;
-    v.playbackRate=Math.max(0.1,Math.min(4,rate));
+    const desired=Math.max(0.1,Math.min(4,rate));
+    if(v.playbackRate!==desired)v.playbackRate=desired;
     if(v.paused&&!v.ended)v.play().catch(e=>{if(e.name!=="AbortError")this.fail(v)});
     if(!this.next&&at>282&&(part+1)*300<this.route.duration){
       this.next=this.open(part+1);

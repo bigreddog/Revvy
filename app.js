@@ -1,5 +1,5 @@
 import { videos, recordingSpeed } from "./videos.js";
-import { gpsRides, distanceAt, RoutePlayer } from "./rides.js";
+import { gpsRides, distanceAt, RoutePlayer } from "./rides.js?v=video2";
 import { readTrack, videoPosition } from "./track.js";
 import { sella, lake } from "./profiles.js";
 import { Trainer, connectHeartRate } from "./ble.js";
@@ -519,42 +519,63 @@ function position(){
   const cfg=timeline();
   return videoPosition(ride.position,ride.running?ride.speed:0,cfg.speed,cfg.times,cfg.step);
 }
-// Use active ride time for 1× playback. The course and the trainer always
-// follow the rider, including when footage runs ahead of the bike.
+// In normal mode follow the actual media clock, including buffering.
 function playbackPosition() {
   if (!ride.normalSpeed) return position();
-  const elapsed = ride.elapsed - ride.videoStart;
-  return {
-    seconds: gpsPlayer ? elapsed % route.duration : elapsed,
-    rate: ride.running ? 1 : 0,
-  };
+  let seconds = 0;
+  if (gpsPlayer) {
+    const video = gpsPlayer.active;
+    seconds = gpsPlayer.part * 300 + (video?.currentTime || 0);
+    if (video?.ended) seconds = (gpsPlayer.part + 1) * 300;
+    if (seconds >= route.duration) seconds = 0;
+  } else if (movie) seconds = movie.currentTime;
+  else if (player?.readyForRide) seconds = player.getCurrentTime();
+  return { seconds, rate: ride.running ? 1 : 0 };
 }
 
 const normalSpeed = id("normalSpeed");
 function updateVideoToggle() {
   normalSpeed.hidden = !(gpsPlayer || player || movie);
+  const label = ride.normalSpeed ? "1×" : "SIM";
+  if (normalSpeed.textContent !== label) normalSpeed.textContent = label;
   normalSpeed.setAttribute("aria-pressed", String(ride.normalSpeed));
   normalSpeed.title = ride.normalSpeed
     ? "Sync video to riding speed"
     : "Play video at normal speed";
 }
+
+function videoRateLabel() {
+  const v = gpsPlayer?.active || movie;
+  if (v && v.readyState < 2) return "";
+  const rate = v ? v.playbackRate : player?.readyForRide && player.getPlaybackRate();
+  if (!Number.isFinite(rate)) return "";
+  if (v?.paused || player?.getPlayerState?.() === 2) return " · paused";
+  return " · " + Number(rate.toFixed(2)) + "×";
+}
+
 normalSpeed.onclick = () => {
   if (!ride?.running) return;
   ride.normalSpeed = !ride.normalSpeed;
-  if (ride.normalSpeed) ride.videoStart = ride.elapsed - position().seconds;
-  else ride.seek = true;
+  ride.seek = !ride.normalSpeed;
   updateVideoToggle();
   sync();
+  showSplit(ride.normalSpeed ? "1× · Normal speed" : "SIM · Follows your speed", 1800);
 };
 
 function syncPlayer() {
   const {seconds,rate}=playbackPosition();
-  if(gpsPlayer){gpsPlayer.sync(seconds,rate);return;}
+  const target = ride.seek && ride.normalSpeed ? seconds + 300 : seconds;
+  if (gpsPlayer) {
+    gpsPlayer.sync(target % route.duration, rate, ride.normalSpeed && !ride.seek);
+    ride.seek = false;
+    return;
+  }
   if (movie?.readyState >= 2) {
-    if(ride.seek && movie.duration){movie.currentTime=seconds%movie.duration;ride.seek=false;}
+    if(ride.seek && movie.duration){movie.currentTime=target%movie.duration;ride.seek=false;}
     if (rate < 0.02) movie.pause();
     else {
-      movie.playbackRate = Math.max(0.1, Math.min(4, rate));
+      const desired = Math.max(0.1, Math.min(4, rate));
+      if (movie.playbackRate !== desired) movie.playbackRate = desired;
       if (
         !ride.normalSpeed &&
         Math.abs(movie.currentTime - (seconds % movie.duration)) > 1.5 &&
@@ -575,7 +596,7 @@ function syncPlayer() {
     (a, b) => (Math.abs(a - rate) < Math.abs(b - rate) ? a : b),
     1,
   );
-  const expected = seconds % player.getDuration();
+  const expected = target % player.getDuration();
   if (ride.seek && Number.isFinite(expected)){
     player.seekTo(expected,true);
     ride.seek=false;
@@ -627,10 +648,9 @@ function skip(){
   // Do not turn a seek into distance, ascent or a personal best.
   const before=terrain().altitude;
   r.position=next;
-  if (r.normalSpeed) r.videoStart -= 300;
   r.altitudeOffset+=terrain().altitude-before;
   r.skipped=true;
-  r.seek=!!(player||movie);
+  r.seek=!!(player||movie||gpsPlayer);
   if(r.running && r.live && mode==="SIM")setLoad(r);
   sync();
   display();
@@ -679,7 +699,7 @@ function milestone(r) {
         : gap + " s behind best";
   showSplit(km+" km  ·  "+result);
 }
-function showSplit(message) {
+function showSplit(message, duration = 5000) {
   const split = id("split");
   split.textContent = message;
   split.getAnimations().forEach((a) => a.cancel());
@@ -690,7 +710,7 @@ function showSplit(message) {
       { opacity: 1, offset: 0.86 },
       { opacity: 0 },
     ],
-    5000,
+    duration,
   );
 }
 function display() {
@@ -720,7 +740,7 @@ function display() {
   const left = Math.ceil(landmark?landmark[0]-at:nearest);
   const label=landmark?.[1]||(at+left>=route.km*1000?"finish":"next km");
   id("stage").innerHTML =
-    `${route.name} · ${left>=1000?(left/1000).toFixed(1)+" km":left+" m"} to ${label}<small>${r.live ? "Trainer" : "Demo"} · ${mode} · ${videoStatus}${gpsPlayer?" · "+time(playbackPosition().seconds):""}</small>`;
+    `${route.name} · ${left>=1000?(left/1000).toFixed(1)+" km":left+" m"} to ${label}<small>${r.live ? "Trainer" : "Demo"} · ${mode==="SIM"?"Terrain":"ERG"} · ${videoStatus}${videoRateLabel()}${gpsPlayer?" · "+time(playbackPosition().seconds):""}</small>`;
   id("skip").disabled=!!r.pending || skipDestination()===null;
   r.plot(at, altitude);
   return hr;
@@ -896,7 +916,6 @@ id("start").onclick = () => {
     splits: [],
     course: route.imported ? route.km + "-" + route.gain : index,
     normalSpeed:false,
-    videoStart:0,
     position:0,
     altitudeOffset:0,
     demoPower: 170,

@@ -876,8 +876,9 @@ h1.long{font-size:7vw}
 #pausedPosition{color:white;font-variant-numeric:tabular-nums}
 
 #normalSpeed {
-  min-height: 44px;
-  min-width: 46px;
+  touch-action: manipulation;
+  min-height: 46px;
+  min-width: 58px;
   padding: 8px 12px;
   font-weight: bold;
 }

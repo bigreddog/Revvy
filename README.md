@@ -28,7 +28,7 @@ Revvy interpolates between GPS time checkpoints and elevation markers, so short 
 
 ## Video speed
 
-Tap **1×** beside **+5 min** to play footage at normal speed, even when you stop pedaling. The button lights up while active. Tap again to return to your position on the course and follow your riding speed. Pausing stops playback in either mode. The toggle affects video only. Terrain, trainer resistance and workout data still follow the bike. Each ride starts in synchronized mode.
+The button beside **+5 min** shows the current mode. **SIM** follows your riding speed. Tap it to switch to **1×**, which plays at normal speed even if you stop pedaling. Tap again to return to your position on the course. The status line shows the rate reported by the player. YouTube may offer only a few rates, so SIM can also play at 1×. Pausing stops playback in either mode. The toggle affects video only. Terrain, trainer resistance and workout data still follow the bike. Each ride starts in synchronized mode.
 
 ## Skip forward
 
