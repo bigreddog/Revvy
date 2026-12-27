@@ -12,9 +12,29 @@ A static indoor cycling app for FTMS smart trainers and Bluetooth heart rate mon
 
 Trainer control needs HTTPS or localhost and Web Bluetooth. Ordinary iOS Safari does not provide it. Pair devices before starting. Start at an easy load. FTMS grades are limited to −5% through +12%, and power targets are bounded by the trainer's reported range. Loss of control, 10 seconds without power readings or hiding the page pauses the ride. Revvy requests neutral resistance and pause while connected. If the connection drops, check the trainer's load before resuming.
 
-## Video
+## GPS video rides
 
-Every built-in course loads a YouTube video automatically. If the player reports an error, Revvy tries the alternate video before switching to the virtual road. YouTube access and embedding permissions may vary. No footage is bundled.
+Select **Routes → GPS video** and leave **Ride setup → Scenery** on **Route default**. The films play directly from this site with no YouTube dependency or separate downloads.
+
+| Ride | Terrain | Distance | Climbing | Recording time |
+|---|---|---:|---:|---:|
+| Menglon, France | Orchard loop under Mount Glandasse | 12.0 km | 154 m | 29:43 |
+| Col de Grimone, France | Sustained climb to the pass | 8.6 km | 428 m | 45:38 |
+| Lahn Valley, Germany | Opening river path section via Kernbach and Caldern | 9.5 km | ~27 m | 20:00 |
+
+The footage and track data by **Fred Van Gestel** are licensed for **noncommercial use** under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See [media credits and the original recordings](rides/README.md). The web copies are 480p MP4, approximately 30 MB per five minutes. Browsing the catalog loads stills only.
+
+Revvy interpolates between GPS time checkpoints and elevation markers, so short changes of gradient and speed are approximate. The Lahn Valley ride is the first 20 minutes of a longer film. To use the full recording and denser GPS data, download the author's original ZIP, extract it, then choose its MP4 and GPX together under **Local video** in a browser with AV1 support.
+
+## Skip forward
+
+Tap **+5 min** during a ride or **Skip forward 5 min** while paused. Each press advances five minutes of the recording. The virtual road uses 25 km/h as a reference. The button is disabled if the jump would reach or pass the finish.
+
+In simulation mode, resistance can change immediately. Pause first to preview the new grade before resuming. ERG preserves the power target. Distance ridden, active time and elevation gain exclude the jump. TCX altitude is offset after a jump to avoid an artificial climb or descent. Skipped rides are marked in History and excluded from split comparisons.
+
+## Original YouTube routes
+
+The five original courses load YouTube automatically. If the player reports an error, Revvy tries the alternate video before switching to the virtual road. YouTube access and embedding permissions may vary. No YouTube footage is bundled.
 
 | Course | Default | Alternate |
 |---|---|---|
@@ -27,14 +47,14 @@ Every built-in course loads a YouTube video automatically. If the player reports
 Default playback estimates a recording speed from route distance and video duration. These scenic videos cover the area but can include different starts, directions, edits or training overlays. Grade follows the GPS profile, so it may differ from the picture. For exact footage timing, use a paired local recording and GPX.
 
 - Select **YouTube video** for an embeddable cycling URL or **Local video** for a browser-compatible recording. Local files stay on the device. Videos start muted and loop. For best results use continuous first-person footage without cuts and enter the recording speed in km/h. Playback follows virtual speed, with periodic position correction. YouTube supports only discrete rates. Blocked or unavailable streams fall back to the virtual road.
-- For variable-speed footage, select **Local video** and supply the matching GPX in the same form. Start the clip at the first track point. Use a continuous recording with timestamps and elevations, including any stops. This replaces the selected course with a temporary profile, sampled at 50 m intervals, and uses the track times to map distance to video time. Choose another route or reload to leave the imported course. Video selections reset on reload.
+- For variable-speed footage, select **Local video** and supply the matching GPX in the same form. Start the clip at the first track point. Use a continuous recording with timestamps and elevations, including any stops. This replaces the selected course with a temporary profile, sampled at 50 m intervals, and uses the track times to map distance to video time. Choose another route or reload to leave the imported course. Changing routes or reloading restores default scenery.
 
 ## Hosting
 
 In [GitHub Pages settings](https://github.com/bigreddog/Revvy/settings/pages) choose **Deploy from a branch**, select **main** and **/(root)**, then save. Once published, visit <https://bigreddog.github.io/Revvy/>.
 
-For local development run `python3 -m http.server 8000` here and open <http://localhost:8000/>. Use HTTP serving because the app uses native JavaScript modules. Run the tests with Node 24 using `node --test tests/*.mjs`.
+For local development use a server that supports MP4 byte ranges such as `npx http-server . -p 8000` and open <http://localhost:8000/>. Use HTTP serving because the app uses native JavaScript modules. Run the tests with Node 24 using `node --test tests/*.mjs`.
 
 ## Sources
 
-The profiles come from [Yahooligan's implementation branch](https://github.com/bigreddog/yahooligan/tree/interactive-virtual-trainer-implementation-9714638404665484110/data/routes/source). Passo Gardena, Passo Pordoi and Alta Badia are sections of the Sella Ronda track. Distance and ascent are approximations. The cover images are generated illustrations of the destinations. Bluetooth, its tests and TCX support are adapted from Yahooligan. Barlow and Barlow Condensed use the [SIL Open Font License](assets/OFL.txt).
+The original five profiles come from [Yahooligan's implementation branch](https://github.com/bigreddog/yahooligan/tree/interactive-virtual-trainer-implementation-9714638404665484110/data/routes/source). Passo Gardena, Passo Pordoi and Alta Badia are sections of the Sella Ronda track. Distance and ascent are approximations. The original five covers are generated illustrations. GPS video covers are stills from the actual films. Bluetooth, its tests and TCX support are adapted from Yahooligan. Barlow and Barlow Condensed use the [SIL Open Font License](assets/OFL.txt).

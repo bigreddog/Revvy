@@ -1,4 +1,5 @@
 import { videos, recordingSpeed } from "./videos.js";
+import { gpsRides, distanceAt, RoutePlayer } from "./rides.js";
 import { readTrack, videoPosition } from "./track.js";
 import { sella, lake } from "./profiles.js";
 import { Trainer, connectHeartRate } from "./ble.js";
@@ -53,8 +54,9 @@ const catalog = [
     p.reduce((a, v, i) => a + Math.max(0, v - (p[i - 1] ?? v)), 0),
   ),
 }));
+catalog.push(...gpsRides);
 const fmt = (n) => n.toLocaleString("en-US"),
-  flag = (r) => `<i class="flag ${r.img === 0 ? "at" : ""}"></i>`;
+  flag = (r) => `<i class="flag ${r.country || (r.img === 0 ? "at" : "")}"></i>`;
 let route,
   index = 0,
   favorites = [],
@@ -98,7 +100,7 @@ function graph(holder, live = false) {
   holder.innerHTML = `<div class="graph"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><defs><linearGradient id="g${holder.id}" x2="0" y2="1"><stop stop-color="#ff473a" stop-opacity=".65"/><stop offset="1" stop-color="#e73325" stop-opacity=".08"/></linearGradient></defs>
  <polygon points="0,100 ${d} 100,100" fill="url(#g${holder.id})"/><polyline points="${d}" stroke="#ff5246" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none"/></svg>
  <span class="dot" style="bottom:${height(p[0])}%;left:0"></span><span class="finish" style="bottom:${height(p.at(-1))}%">${icon("flag")}</span>
- ${live ? "" : `<span class="peak" style="bottom:95%;left:${Math.max(8, Math.min(92, x(p.indexOf(top))))}%">${icon("mountain")}${fmt(Math.round(top))} m</span>`}</div>`;
+ ${live ? "" : `<span class="peak" style="bottom:95%;left:${Math.max(8, Math.min(86, x(p.indexOf(top))))}%">${icon("mountain")}${fmt(Math.round(top))} m</span>`}</div>`;
   if (!live) {
     let step =
         route.km > 75
@@ -130,7 +132,7 @@ function cards(list) {
       .map((r) => {
         const i = catalog.indexOf(r),
           saved = favorites.includes(i);
-        return `<article class="card" style="background-image:linear-gradient(transparent 25%,#050609e8),url(assets/${r.img}.webp)"><button class="pick" data-route="${i}"><strong>${flag(r)} ${r.name}</strong><span class="values">${icon("distance")}<span>${r.km.toFixed(1)} km</span>${icon("mountain")}<span>${fmt(r.gain)} m</span></span></button><button aria-label="Save ${r.name}" aria-pressed="${saved}" class="save ${saved ? "saved" : ""}" data-save="${i}">${icon("save")}</button></article>`;
+        return `<article class="card" style="background-image:linear-gradient(transparent 25%,#050609e8),url(assets/${r.img}.webp)">${r.page?'<span class="gpsBadge">GPS video</span>':""}<button class="pick" data-route="${i}"><strong>${flag(r)} ${r.name}</strong><span class="values">${icon("distance")}<span>${r.km.toFixed(1)} km</span>${icon("mountain")}<span>${fmt(r.gain)} m</span></span></button><button aria-label="Save ${r.name}" aria-pressed="${saved}" class="save ${saved ? "saved" : ""}" data-save="${i}">${icon("save")}</button></article>`;
       })
       .join("") ||
     "<p>No saved routes yet. Use the bookmark on a route to save it.</p>"
@@ -138,23 +140,25 @@ function cards(list) {
 }
 function choose(i) {
   index = (i + catalog.length) % catalog.length;
+  if (route !== catalog[index]) source = "auto";
   route = catalog[index];
   renderRoute();
 }
 function renderRoute() {
   id("hero").style.setProperty("--photo", `url(assets/${route.img}.webp)`);
-  id("place").innerHTML = route.times
+  id("place").innerHTML = route.imported
     ? "Local GPX track"
-    : flag(route) + (index === 1 ? "Tyrol, Austria" : "Dolomites, Italy");
+    : flag(route) + (route.place || (index === 1 ? "Tyrol, Austria" : "Dolomites, Italy"));
   $("h1").textContent = route.name;
   id("stats").innerHTML =
     `<div>${icon("distance")}<span>${route.km.toFixed(1)} <small>km</small></span></div><div>${icon("mountain")}<span>${fmt(route.gain)} <small>m</small></span></div><div><svg viewBox="0 0 24 24">${[1, 2, 3, 4].map((n) => `<rect x="${6 * n - 6}" y="${23 - 5 * n}" rx="1" width="4" height="${5 * n}" fill="${n <= { Easy: 2, Moderate: 3, Hard: 4 }[route.level] ? "#ff493c" : "#888"}"/>`).join("")}</svg><b>${route.level}</b></div>`;
-  id("counter").innerHTML = route.times
+  $("h1").classList.toggle("long",route.name.length>12);
+  id("counter").innerHTML = route.imported
     ? "Imported"
-    : "0" + (index + 1) + " <span>/ 05</span>";
+    : "0" + (index + 1) + " <span>/ 0" + catalog.length + "</span>";
   graph(id("profile"));
   id("suggest").innerHTML = cards(
-    catalog.filter((r) => r !== route).slice(0, 4),
+    [...gpsRides,...catalog.filter(r=>!r.page)].filter(r=>r!==route),
   );
 }
 choose(0);
@@ -177,14 +181,12 @@ id("brand").onclick = id("ride").onclick = () => {
   choose(0);
   scrollTo(0, 0);
 };
-function library(saved = false) {
-  modal(
-    "Routes",
-    `<div class="filters"><button id="every" class="${saved ? "" : "active"}">All routes</button><button class="${saved ? "active" : ""}" id="saved">Saved</button></div><div class="cards">${cards(catalog.filter((_, i) => !saved || favorites.includes(i)))}</div>`,
-    true,
-  );
-  id("every").onclick = () => library();
-  id("saved").onclick = () => library(true);
+function library(filter = "every") {
+  const options = {every:"All routes",gps:"GPS video",saved:"Saved"};
+  const list = filter==="gps" ? gpsRides : filter==="saved" ? catalog.filter((_,i)=>favorites.includes(i)) : catalog;
+  const tabs=Object.entries(options).map(([key,title])=>`<button id="${key}" aria-pressed="${filter===key}" class="${filter===key?"active":""}">${title}</button>`).join("");
+  modal("Routes",`<div class="filters">${tabs}</div><div class="cards">${cards(list)}</div>`,true);
+  for(const key of Object.keys(options))id(key).onclick=()=>library(key);
 }
 id("all").onclick = id("routes").onclick = () => library();
 document.addEventListener("click", (e) => {
@@ -201,8 +203,8 @@ document.addEventListener("click", (e) => {
       ? favorites.filter((n) => n !== i)
       : [...favorites, i];
     save();
-    choose(index);
-    if (dialog.open) library(id("saved").classList.contains("active"));
+    renderRoute();
+    if (dialog.open) library($(".filters .active").id);
   }
 });
 id("settings").onclick = () => {
@@ -225,7 +227,7 @@ id("history").onclick = () =>
         const r = Object.fromEntries(
           Object.entries(record).map(([k, v]) => [k, escapeHTML(v)]),
         );
-        return `<div class="item"><strong>${r.name} · ${r.type}</strong><p>${r.date} · ${r.km} km · ${r.time} · ${r.power} W</p></div>`;
+        return `<div class="item"><strong>${r.name} · ${r.type}${r.skipped?" · Skipped sections":""}</strong><p>${r.date} · ${r.km} km · ${r.time} · ${r.power} W</p></div>`;
       })
       .join("") ||
       "<p>Finish a ride to see your distance, time and average power here.</p>",
@@ -311,6 +313,10 @@ id("setup").onclick = () => {
   );
   id("mode").value = mode;
   id("source").value = source;
+  const selected=catalog[index];
+  if(selected.page){
+    id("hint").insertAdjacentHTML("afterend",`<p id="credits">Video and GPS by <a target="_blank" rel="noopener" href="https://cycling.vangestel.online/indoor/videos/${selected.page}/">Fred Van Gestel</a> · <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a><br>Adapted for web playback · noncommercial use</p>`);
+  }
   function update() {
     const s = id("source").value;
     for (const [k, show] of Object.entries({
@@ -323,9 +329,12 @@ id("setup").onclick = () => {
       id(k).style.display = show ? "block" : "none";
       id(k).querySelector("input").disabled = !show;
     }
+    if(id("credits"))id("credits").hidden=s!=="auto";
     id("hint").textContent =
       s === "auto"
-        ? `YouTube · ${videos[catalog[index].name][2]}. Playback follows your speed. Terrain alignment is approximate.`
+        ? selected.page
+           ? `GPS video · ${time(selected.duration)} · ${(selected.km*3600/selected.duration).toFixed(1)} km/h average. Timing and grade are interpolated between recorded checkpoints.`
+           : `YouTube · ${videos[catalog[index].name][2]}. Playback follows your speed. Terrain alignment is approximate.`
         : s === "file"
           ? "Clips stay on this device and loop. A GPX replaces the course and recording speed. Start the clip at the first track point. " +
             (clip ? "Leave blank to keep your current clip." : "")
@@ -361,14 +370,14 @@ id("setup").onclick = () => {
           throw Error("Choose a GPX smaller than 20 MB.");
         const imported = readTrack(await gpx.text());
         if (!form.isConnected || !dialog.open) return;
-        route = imported;
+        route = { ...imported, imported:true };
         renderRoute();
       } catch (err) {
         if (form.isConnected) id("error").textContent = err.message;
         form.querySelector("button").disabled = false;
         return;
       }
-    } else if (route.times && (file || s !== "file")) choose(index);
+    } else if (route.imported && (file || s !== "file")) choose(index);
     if (file && s === "file") {
       if (clip) URL.revokeObjectURL(clip);
       clip = URL.createObjectURL(file);
@@ -381,8 +390,10 @@ id("setup").onclick = () => {
     dialog.close();
   };
 };
-let movie, player, rateTimer, wake, videoStatus;
+let gpsPlayer, movie, player, rateTimer, wake, videoStatus;
 function removeMedia() {
+  gpsPlayer?.destroy();
+  gpsPlayer=null;
   clearTimeout(rateTimer);
   movie?.pause();
   player?.destroy?.();
@@ -405,6 +416,14 @@ function loadVideo() {
   if (source === "road") return;
   videoStatus = "Loading video…";
   const current = ride;
+  if (source === "auto" && route.page) {
+    gpsPlayer=new RoutePlayer(id("media"),route,(status,failed)=>{
+       videoStatus=status;
+       if(failed)gpsPlayer=null;
+    });
+    sync();
+    return;
+  }
   if (source === "file") {
     const v = (movie = document.createElement("video"));
     v.muted = true;
@@ -489,16 +508,22 @@ function sync() {
     fallback();
   }
 }
+function timeline(){
+  const timed=route.imported || (route.page && source==="auto");
+  const speed=source==="auto" && !route.page
+    ? recordingSpeed(route.km,player?.readyForRide?player.getDuration():0,25)
+    : source==="road"?25:base;
+  return {speed,times:timed?route.times:null,step:route.step||50};
+}
+function position(){
+  const cfg=timeline();
+  return videoPosition(ride.position,ride.running?ride.speed:0,cfg.speed,cfg.times,cfg.step);
+}
 function syncPlayer() {
-  const { seconds, rate } = videoPosition(
-    ride.distance,
-    ride.running ? ride.speed : 0,
-    source === "auto" && player?.readyForRide
-      ? recordingSpeed(route.km, player.getDuration(), 25)
-      : base,
-    route.times,
-  );
+  const {seconds,rate}=position();
+  if(gpsPlayer){gpsPlayer.sync(seconds,rate);return;}
   if (movie?.readyState >= 2) {
+    if(ride.seek && movie.duration){movie.currentTime=seconds%movie.duration;ride.seek=false;}
     if (rate < 0.02) movie.pause();
     else {
       movie.playbackRate = Math.max(0.1, Math.min(4, rate));
@@ -516,16 +541,18 @@ function syncPlayer() {
     }
   }
   if (!player?.getAvailablePlaybackRates || !player.readyForRide) return;
-  if (rate < 0.02) {
-    player.pauseVideo();
-    return;
-  }
   const rates = player.getAvailablePlaybackRates() || [];
   const best = rates.reduce(
     (a, b) => (Math.abs(a - rate) < Math.abs(b - rate) ? a : b),
     1,
   );
   const expected = seconds % player.getDuration();
+  if (ride.seek && Number.isFinite(expected)){
+    player.seekTo(expected,true);
+    ride.seek=false;
+    ride.lastSeek=ride.elapsed;
+  }
+  if (rate < 0.02) { player.pauseVideo(); return; }
   if (
     player.getPlayerState() === 1 &&
     Math.abs(player.getCurrentTime() - expected) > 5 &&
@@ -540,14 +567,46 @@ function syncPlayer() {
 const time = (t) => new Date(t * 1000).toISOString().slice(11, 19);
 function terrain() {
   const p = route.p,
-    z = Math.min(p.length - 1, ride.distance / 50),
+    z = Math.min(p.length - 1, ride.position / (route.step || 50)),
     i = Math.floor(z),
     lo = Math.max(0, i - 1),
     hi = Math.min(p.length - 1, i + 2);
   const altitude = p[i] + ((p[i + 1] ?? p[i]) - p[i]) * (z - i);
-  const grade = ((p[hi] - p[lo]) * 2) / (hi - lo);
+  const grade = ((p[hi] - p[lo]) * 100) / ((hi - lo)*(route.step||50));
   return { altitude, grade, watts };
 }
+function skipDestination(){
+  const {speed,times,step}=timeline();
+  if(source==="auto"&&!route.page&&(videoStatus==="Loading video…" || (player && !player.getDuration())))return null;
+  const end=times?times.at(-1):route.km*3600/speed;
+  const target=position().seconds+300;
+  if(target>=end)return null;
+  return distanceAt(target,speed,times,step);
+}
+function setLoad(r){
+  r.pending=true;
+  trainer.setTarget(mode,terrain()).catch(e=>{
+    if(ride===r&&r.running)pause(e.message);
+  }).finally(()=>{r.pending=false;});
+}
+function skip(){
+  const r=ride;
+  if(!r?.startedAt||r.pending||busy)return;
+  const next=skipDestination();
+  if(next===null)return;
+  // Do not turn a seek into distance, ascent or a personal best.
+  const before=terrain().altitude;
+  r.position=next;
+  r.altitudeOffset+=terrain().altitude-before;
+  r.skipped=true;
+  r.seek=!!(player||movie);
+  if(r.running && r.live && mode==="SIM")setLoad(r);
+  sync();
+  display();
+  if(!r.running){updatePausedPosition();return;}
+  showSplit("+5 min · "+(r.position/1000).toFixed(2)+" km on course");
+}
+id("skip").onclick=skip;
 function updateGoal() {
   const adjust = id("adjust");
   adjust.style.display = ride.live && mode === "SIM" ? "none" : "flex";
@@ -566,6 +625,7 @@ function changePower(n) {
 id("minus").onclick = () => changePower(-10);
 id("plus").onclick = () => changePower(10);
 function milestone(r) {
+  if (r.skipped) return;
   const km = Math.floor(r.distance / 1000);
   if (km <= r.splits.length) return;
   const seconds = Math.round(r.elapsed);
@@ -586,8 +646,11 @@ function milestone(r) {
       : gap < 0
         ? -gap + " s ahead of best"
         : gap + " s behind best";
+  showSplit(km+" km  ·  "+result);
+}
+function showSplit(message) {
   const split = id("split");
-  split.textContent = km + " km  ·  " + result;
+  split.textContent = message;
   split.getAnimations().forEach((a) => a.cancel());
   split.animate(
     [
@@ -619,12 +682,15 @@ function display() {
     .map(([n, k]) => `<div><b>${n}</b>${k}</div>`)
     .join("");
   milestone(r);
-  const left = Math.ceil(
-    Math.min(1000 - (r.distance % 1000), route.km * 1000 - r.distance),
-  );
+  const at=r.position;
+  const landmark=route.cues?.find(([m])=>m>at);
+  const nearest = Math.min(1000 - (at % 1000), route.km * 1000 - at);
+  const left = Math.ceil(landmark?landmark[0]-at:nearest);
+  const label=landmark?.[1]||(at+left>=route.km*1000?"finish":"next km");
   id("stage").innerHTML =
-    `${route.name} · ${left} m to ${r.distance + left >= route.km * 1000 ? "finish" : "next km"}<small>${r.live ? "Trainer" : "Demo"} · ${mode} · ${videoStatus}</small>`;
-  r.plot(r.distance, altitude);
+    `${route.name} · ${left>=1000?(left/1000).toFixed(1)+" km":left+" m"} to ${label}<small>${r.live ? "Trainer" : "Demo"} · ${mode} · ${videoStatus}${gpsPlayer?" · "+time(position().seconds):""}</small>`;
+  id("skip").disabled=!!r.pending || skipDestination()===null;
+  r.plot(at, altitude);
   return hr;
 }
 async function resume() {
@@ -667,15 +733,22 @@ async function resume() {
     busy = false;
   }
 }
+function updatePausedPosition(){
+  const r=ride;
+  id("pausedPosition").textContent=`Course · ${(r.position/1000).toFixed(2)} / ${route.km.toFixed(2)} km · ${time(position().seconds)}${mode==="SIM"?" · "+terrain().grade.toFixed(1)+"% grade":""}`;
+  id("pausedSkip").disabled=!r.startedAt||skipDestination()===null;
+}
 function pausedView(message) {
   modal(
     "Ride paused",
-    `<p>${route.name} · ${time(ride.elapsed)} · ${(ride.distance / 1000).toFixed(2)} km</p><p id="reason"></p><button id="resume" class="primary">${ride.live && !trainer.connected ? "Reconnect & resume" : "Resume"}</button><button id="finish" class="secondary">Finish ride</button>`,
+    `<p>${route.name} · ${time(ride.elapsed)} · ${(ride.distance / 1000).toFixed(2)} km ridden</p><p id="pausedPosition" aria-live="polite"></p><p id="reason"></p><button id="resume" class="primary">${ride.live && !trainer.connected ? "Reconnect & resume" : "Resume"}</button><button class="secondary" id="pausedSkip">Skip forward 5 min</button><button id="finish" class="secondary">Finish ride</button>`,
     false,
     true,
   );
   id("reason").textContent = message || "";
   id("resume").onclick = resume;
+  id("pausedSkip").onclick=skip;
+  updatePausedPosition();
   id("finish").onclick = finish;
 }
 async function pause(message, done = false) {
@@ -714,7 +787,8 @@ function finish() {
   const result = {
     name: route.name,
     type: r.type,
-    splits: r.splits,
+    splits: r.skipped?[]:r.splits,
+    skipped:!!r.skipped,
     course: r.course,
     km: (r.distance / 1000).toFixed(2),
     power: Math.round(
@@ -728,7 +802,7 @@ function finish() {
   save();
   modal(
     "Ride complete",
-    `<p>${route.name} · ${result.type}</p><h2>${result.km} km · ${result.time}</h2><p>${result.power} W average · ${Math.round(r.gain)} m climbed</p><button class="primary" id="export">Download TCX</button><button class="secondary" id="back">Back to rides</button>`,
+    `<p>${route.name} · ${result.type}${r.skipped?" · Skipped sections excluded":""}</p><h2>${result.km} km · ${result.time}</h2><p>${result.power} W average · ${Math.round(r.gain)} m climbed</p><button class="primary" id="export">Download TCX</button><button class="secondary" id="back">Back to rides</button>`,
   );
   id("export").onclick = () => downloadTCX(r);
   id("back").onclick = () => dialog.close();
@@ -754,9 +828,11 @@ function frame(now) {
   const acceleration =
     ((r.power * 0.97) / Math.max(1, r.speed) - force) / weight;
   r.speed = Math.min(25, Math.max(0, r.speed + Math.min(2, acceleration) * dt));
-  r.distance = Math.min(route.km * 1000, r.distance + r.speed * dt);
+  const advance=Math.min(route.km*1000-r.position,r.speed*dt);
+  r.position+=advance;
+  r.distance+=advance;
   r.gain += Math.max(0, terrain().altitude - altitude);
-  if (!$("#media .visible")) scene(id("road"), r.distance);
+  if (!$("#media .visible")) scene(id("road"), r.position);
   if (now - r.refresh > 250) {
     r.refresh = now;
     const hr = display();
@@ -765,24 +841,18 @@ function frame(now) {
       r.records.push({
         time: r.elapsed,
         distance: r.distance,
-        altitude: terrain().altitude,
+        altitude: terrain().altitude-r.altitudeOffset,
         power: r.power,
         cadence: r.cadence || 0,
         hr,
         speed: r.speed,
       });
       if (r.live && !r.pending && r.records.length % 2 === 0) {
-        r.pending = true;
-        trainer
-          .setTarget(mode, terrain())
-          .catch((e) => {
-            if (ride === r && r.running) pause(e.message);
-          })
-          .finally(() => (r.pending = false));
+        setLoad(r);
       }
     }
   }
-  if (r.distance >= route.km * 1000) return pause("", true);
+  if (r.position >= route.km * 1000) return pause("", true);
   r.frame = requestAnimationFrame(frame);
 }
 id("start").onclick = () => {
@@ -792,7 +862,9 @@ id("start").onclick = () => {
   ride = {
     type: trainer.connected ? mode : "Demo",
     splits: [],
-    course: route.times ? route.km + "-" + route.gain : index,
+    course: route.imported ? route.km + "-" + route.gain : index,
+    position:0,
+    altitudeOffset:0,
     demoPower: 170,
     distance: 0,
     gain: 0,

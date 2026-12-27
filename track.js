@@ -61,10 +61,10 @@ export function readTrack(xml) {
     level: gain / km > 25 ? "Hard" : gain / km > 12 ? "Moderate" : "Easy",
   };
 }
-export function videoPosition(distance, speed, base, times) {
+export function videoPosition(distance, speed, base, times, step=50) {
   if (!times)
     return { seconds: (distance * 3.6) / base, rate: (speed * 3.6) / base };
-  const i = Math.min(times.length - 2, Math.floor(distance / 50));
-  const pace = (times[i + 1] - times[i]) / 50;
-  return { seconds: times[i] + (distance - 50 * i) * pace, rate: speed * pace };
+  const i = Math.min(times.length - 2, Math.floor(distance / step));
+  const pace = (times[i + 1] - times[i]) / step;
+  return { seconds: times[i] + (distance - step * i) * pace, rate: speed * pace };
 }
