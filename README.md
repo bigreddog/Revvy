@@ -26,6 +26,10 @@ The footage and track data by **Fred Van Gestel** are licensed for **noncommerci
 
 Revvy interpolates between GPS time checkpoints and elevation markers, so short changes of gradient and speed are approximate. The Lahn Valley ride is the first 20 minutes of a longer film. To use the full recording and denser GPS data, download the author's original ZIP, extract it, then choose its MP4 and GPX together under **Local video** in a browser with AV1 support.
 
+## Video speed
+
+Tap **1×** beside **+5 min** to play footage at normal speed, even when you stop pedaling. The button lights up while active. Tap again to return to your position on the course and follow your riding speed. Pausing stops playback in either mode. The toggle affects video only. Terrain, trainer resistance and workout data still follow the bike. Each ride starts in synchronized mode.
+
 ## Skip forward
 
 Tap **+5 min** during a ride or **Skip forward 5 min** while paused. Each press advances five minutes of the recording. The virtual road uses 25 km/h as a reference. The button is disabled if the jump would reach or pass the finish.

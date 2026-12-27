@@ -519,8 +519,36 @@ function position(){
   const cfg=timeline();
   return videoPosition(ride.position,ride.running?ride.speed:0,cfg.speed,cfg.times,cfg.step);
 }
+// Use active ride time for 1× playback. The course and the trainer always
+// follow the rider, including when footage runs ahead of the bike.
+function playbackPosition() {
+  if (!ride.normalSpeed) return position();
+  const elapsed = ride.elapsed - ride.videoStart;
+  return {
+    seconds: gpsPlayer ? elapsed % route.duration : elapsed,
+    rate: ride.running ? 1 : 0,
+  };
+}
+
+const normalSpeed = id("normalSpeed");
+function updateVideoToggle() {
+  normalSpeed.hidden = !(gpsPlayer || player || movie);
+  normalSpeed.setAttribute("aria-pressed", String(ride.normalSpeed));
+  normalSpeed.title = ride.normalSpeed
+    ? "Sync video to riding speed"
+    : "Play video at normal speed";
+}
+normalSpeed.onclick = () => {
+  if (!ride?.running) return;
+  ride.normalSpeed = !ride.normalSpeed;
+  if (ride.normalSpeed) ride.videoStart = ride.elapsed - position().seconds;
+  else ride.seek = true;
+  updateVideoToggle();
+  sync();
+};
+
 function syncPlayer() {
-  const {seconds,rate}=position();
+  const {seconds,rate}=playbackPosition();
   if(gpsPlayer){gpsPlayer.sync(seconds,rate);return;}
   if (movie?.readyState >= 2) {
     if(ride.seek && movie.duration){movie.currentTime=seconds%movie.duration;ride.seek=false;}
@@ -528,6 +556,7 @@ function syncPlayer() {
     else {
       movie.playbackRate = Math.max(0.1, Math.min(4, rate));
       if (
+        !ride.normalSpeed &&
         Math.abs(movie.currentTime - (seconds % movie.duration)) > 1.5 &&
         !movie.seeking
       )
@@ -554,6 +583,7 @@ function syncPlayer() {
   }
   if (rate < 0.02) { player.pauseVideo(); return; }
   if (
+    !ride.normalSpeed &&
     player.getPlayerState() === 1 &&
     Math.abs(player.getCurrentTime() - expected) > 5 &&
     ride.elapsed - (ride.lastSeek || 0) > 15
@@ -597,6 +627,7 @@ function skip(){
   // Do not turn a seek into distance, ascent or a personal best.
   const before=terrain().altitude;
   r.position=next;
+  if (r.normalSpeed) r.videoStart -= 300;
   r.altitudeOffset+=terrain().altitude-before;
   r.skipped=true;
   r.seek=!!(player||movie);
@@ -682,13 +713,14 @@ function display() {
     .map(([n, k]) => `<div><b>${n}</b>${k}</div>`)
     .join("");
   milestone(r);
+  updateVideoToggle();
   const at=r.position;
   const landmark=route.cues?.find(([m])=>m>at);
   const nearest = Math.min(1000 - (at % 1000), route.km * 1000 - at);
   const left = Math.ceil(landmark?landmark[0]-at:nearest);
   const label=landmark?.[1]||(at+left>=route.km*1000?"finish":"next km");
   id("stage").innerHTML =
-    `${route.name} · ${left>=1000?(left/1000).toFixed(1)+" km":left+" m"} to ${label}<small>${r.live ? "Trainer" : "Demo"} · ${mode} · ${videoStatus}${gpsPlayer?" · "+time(position().seconds):""}</small>`;
+    `${route.name} · ${left>=1000?(left/1000).toFixed(1)+" km":left+" m"} to ${label}<small>${r.live ? "Trainer" : "Demo"} · ${mode} · ${videoStatus}${gpsPlayer?" · "+time(playbackPosition().seconds):""}</small>`;
   id("skip").disabled=!!r.pending || skipDestination()===null;
   r.plot(at, altitude);
   return hr;
@@ -863,6 +895,8 @@ id("start").onclick = () => {
     type: trainer.connected ? mode : "Demo",
     splits: [],
     course: route.imported ? route.km + "-" + route.gain : index,
+    normalSpeed:false,
+    videoStart:0,
     position:0,
     altitudeOffset:0,
     demoPower: 170,

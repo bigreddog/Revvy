@@ -874,3 +874,22 @@ h1.long{font-size:7vw}
  .filters button{font-size:14px;padding:10px 12px}
 }
 #pausedPosition{color:white;font-variant-numeric:tabular-nums}
+
+#normalSpeed {
+  min-height: 44px;
+  min-width: 46px;
+  padding: 8px 12px;
+  font-weight: bold;
+}
+#normalSpeed[hidden] { display: none; }
+#normalSpeed[aria-pressed="true"] {
+  background: #fa4235;
+  border-color: #ff887a;
+  color: white;
+}
+@media (max-width: 365px) {
+  #rbottom .row { gap: 5px; }
+  #pause { padding: 0 10px; }
+  #skip { padding: 8px; }
+  #normalSpeed { padding: 8px; }
+}
