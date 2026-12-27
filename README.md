@@ -14,7 +14,18 @@ Trainer control needs HTTPS or localhost and Web Bluetooth. Ordinary iOS Safari 
 
 ## Video
 
-- The Sella Ronda default attempts the YouTube ID from Yahooligan's PRD. Its availability, route alignment and recording speed are unverified. Other courses default to the animated road. No third-party footage is bundled.
+Every built-in course loads a YouTube video automatically. If the player reports an error, Revvy tries the alternate video before switching to the virtual road. YouTube access and embedding permissions may vary. No footage is bundled.
+
+| Course | Default | Alternate |
+|---|---|---|
+| Sella Ronda | [Virtual Cycling Workouts](https://youtu.be/3wED7BS-BXM) | [GoproTraveller](https://youtu.be/Dk1wSJFIXvo) |
+| Lake Plansee | [Plansee and Heiterwang](https://youtu.be/iZ80TX_oGlE) | [Three lakes](https://youtu.be/hOz6M1Y8JgE) |
+| Passo Gardena | [GCN climb workout](https://youtu.be/tKD6t--jsLQ) | [Corvara climb and descent](https://youtu.be/CMxGUXJdTWE) |
+| Passo Pordoi | [Bike the World](https://youtu.be/ciqSOFjoofM) | [Climb and descent toward Arabba](https://youtu.be/05kqm6LZ7Uw) |
+| Alta Badia | [Arabba to Corvara highlights](https://youtu.be/3PoVuOILLwM) | [Passo Campolongo](https://youtu.be/2ypD42tHXY8) |
+
+Default playback estimates a recording speed from route distance and video duration. These scenic videos cover the area but can include different starts, directions, edits or training overlays. Grade follows the GPS profile, so it may differ from the picture. For exact footage timing, use a paired local recording and GPX.
+
 - Select **YouTube video** for an embeddable cycling URL or **Local video** for a browser-compatible recording. Local files stay on the device. Videos start muted and loop. For best results use continuous first-person footage without cuts and enter the recording speed in km/h. Playback follows virtual speed, with periodic position correction. YouTube supports only discrete rates. Blocked or unavailable streams fall back to the virtual road.
 - For variable-speed footage, select **Local video** and supply the matching GPX in the same form. Start the clip at the first track point. Use a continuous recording with timestamps and elevations, including any stops. This replaces the selected course with a temporary profile, sampled at 50 m intervals, and uses the track times to map distance to video time. Choose another route or reload to leave the imported course. Video selections reset on reload.
 

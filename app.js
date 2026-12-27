@@ -1,3 +1,4 @@
+import { videos, recordingSpeed } from "./videos.js";
 import { readTrack, videoPosition } from "./track.js";
 import { sella, lake } from "./profiles.js";
 import { Trainer, connectHeartRate } from "./ble.js";
@@ -317,16 +318,14 @@ id("setup").onclick = () => {
       url: s === "yt",
       file: s === "file",
       track: s === "file",
-      rate: s !== "road" && (s !== "auto" || !index),
+      rate: s === "yt" || s === "file",
     })) {
       id(k).style.display = show ? "block" : "none";
       id(k).querySelector("input").disabled = !show;
     }
     id("hint").textContent =
       s === "auto"
-        ? index
-          ? "This route uses the virtual road. Choose a video to ride with footage."
-          : "Sella Ronda uses Yahooligan’s YouTube selection. If unavailable, the virtual road takes over."
+        ? `YouTube · ${videos[catalog[index].name][2]}. Playback follows your speed. Terrain alignment is approximate.`
         : s === "file"
           ? "Clips stay on this device and loop. A GPX replaces the course and recording speed. Start the clip at the first track point. " +
             (clip ? "Leave blank to keep your current clip." : "")
@@ -391,12 +390,19 @@ function removeMedia() {
   id("media").replaceChildren();
 }
 function fallback() {
+  const retry = source === "auto" && player && !ride.backup;
   removeMedia();
+  if (retry) {
+    ride.backup = true;
+    ride.lastSeek = -16;
+    loadVideo();
+    return;
+  }
   videoStatus = "Video unavailable · virtual road";
 }
 function loadVideo() {
   videoStatus = "Virtual road";
-  if (source === "road" || (source === "auto" && index)) return;
+  if (source === "road") return;
   videoStatus = "Loading video…";
   const current = ride;
   if (source === "file") {
@@ -422,7 +428,10 @@ function loadVideo() {
   function init() {
     if (ride !== current || !host.isConnected) return;
     player = new YT.Player(host, {
-      videoId: source === "auto" ? "3wED7BS-BXM" : videoID,
+      videoId:
+        source === "auto"
+          ? videos[route.name][current.backup ? 1 : 0]
+          : videoID,
       playerVars: { playsinline: 1, rel: 0, origin: location.origin },
       events: {
         onReady: (e) => {
@@ -444,7 +453,7 @@ function loadVideo() {
             }
             clearTimeout(rateTimer);
             player.getIframe().className = "visible";
-            videoStatus = "YouTube";
+            videoStatus = current.backup ? "YouTube · alternate" : "YouTube";
           }
           if (e.data === 0) {
             player.seekTo(0);
@@ -464,9 +473,14 @@ function loadVideo() {
     };
     document.head.append(api);
   }
-  rateTimer = setTimeout(() => {
-    if (ride === current && videoStatus === "Loading video…") fallback();
-  }, 18000);
+  // A paused or stationary rider may not have requested playback yet.
+  function checkLoading() {
+    if (ride !== current || videoStatus !== "Loading video…") return;
+    if (player?.readyForRide && (!current.running || current.speed < 0.3)) {
+      rateTimer = setTimeout(checkLoading, 18000);
+    } else fallback();
+  }
+  rateTimer = setTimeout(checkLoading, 18000);
 }
 function sync() {
   try {
@@ -479,7 +493,9 @@ function syncPlayer() {
   const { seconds, rate } = videoPosition(
     ride.distance,
     ride.running ? ride.speed : 0,
-    base,
+    source === "auto" && player?.readyForRide
+      ? recordingSpeed(route.km, player.getDuration(), 25)
+      : base,
     route.times,
   );
   if (movie?.readyState >= 2) {
