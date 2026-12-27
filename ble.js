@@ -1,4 +1,4 @@
-const clamp = (x,min,max) => Math.min(max,Math.max(min,x));
+const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
 
 export function simulationCommand(grade) {
   if (!Number.isFinite(grade)) throw new Error("Invalid grade.");

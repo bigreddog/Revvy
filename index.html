@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Revvy · Indoor cycling</title>
+    <link rel="icon" href="assets/icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div id="home">
+      <header>
+        <button id="brand" aria-label="Revvy home">
+          <svg viewBox="0 0 52 36">
+            <path
+              fill="currentColor"
+              d="M0 4h12l8 14-6 10zM15 4h12l2 4-6 10zM37 4h14L33 34H19z"
+            /></svg
+          >REVVY
+        </button>
+        <nav>
+          <button data-icon="bike" id="ride" class="selected">Ride</button
+          ><button data-icon="map" id="routes">Routes</button
+          ><button data-icon="clock" id="history">History</button>
+        </nav>
+        <div class="tools">
+          <button id="devices" data-icon="bluetooth">Devices<i></i></button
+          ><button
+            data-icon="settings"
+            id="settings"
+            aria-label="Settings"
+          ></button>
+        </div>
+      </header>
+      <main>
+        <section id="hero">
+          <div id="info">
+            <div id="place"></div>
+            <h1></h1>
+            <div id="stats"></div>
+            <div class="actions">
+              <button class="primary" data-icon="play" id="start">
+                Start ride</button
+              ><button class="glass" data-icon="sliders" id="setup">
+                Ride setup
+              </button>
+            </div>
+          </div>
+          <div id="cycler">
+            <span id="counter"></span
+            ><button
+              aria-label="Previous route"
+              data-icon="left"
+              class="circle"
+              id="prev"
+            ></button
+            ><button
+              aria-label="Next route"
+              data-icon="right"
+              class="circle"
+              id="next"
+            ></button>
+          </div>
+          <div id="profile"></div>
+        </section>
+        <section id="explore">
+          <div class="row">
+            <h2>Explore routes</h2>
+            <button id="all">View all <span data-icon="right"></span></button>
+          </div>
+          <div class="cards" id="suggest"></div>
+        </section>
+      </main>
+    </div>
+    <section id="session" hidden>
+      <canvas id="road"></canvas>
+      <div id="media"></div>
+      <div id="hud"></div>
+      <div id="split" role="status"></div>
+      <div id="adjust">
+        <button class="circle" id="minus" aria-label="Reduce power">−</button
+        ><span id="goal"></span
+        ><button class="circle" id="plus" aria-label="Increase power">+</button>
+      </div>
+      <div id="rbottom">
+        <div class="row">
+          <strong id="stage"></strong
+          ><button
+            id="full"
+            aria-label="Toggle fullscreen"
+            data-icon="expand"
+            class="circle"
+          ></button
+          ><button id="pause" class="primary" data-icon="pause">Pause</button>
+        </div>
+        <div id="progress"></div>
+      </div>
+    </section>
+    <dialog>
+      <div class="row">
+        <h2 id="heading"></h2>
+        <button id="close" aria-label="Close" data-icon="x"></button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+  </body>
+</html>
